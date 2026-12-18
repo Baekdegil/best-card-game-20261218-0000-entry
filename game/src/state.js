@@ -25,7 +25,7 @@ export function newGame(seed = 1) {
     rivalDeck: [], rivalHand: [], rivalLanes: [null, null, null],
     collection: STARTER_DECK.slice(),   // grows through drafting
     selected: -1, laneCursor: 1, hover: -1, hoverLane: -1,
-    playedElements: [], comboBanner: null, message: '',
+    playedElements: [], rivalPlayedElements: [], comboBanner: null, message: '',
     intent: [], intentText: '', busy: false,
     draftChoices: [], lastRivalName: '', shake: 0,
   };
@@ -60,7 +60,7 @@ export function startRound(G, { heal = 0 } = {}) {
   G.hand = []; G.rivalHand = [];
   G.lanes = [null, null, null];
   G.rivalLanes = [null, null, null];
-  G.selected = -1; G.playedElements = []; G.comboBanner = null;
+  G.selected = -1; G.playedElements = []; G.rivalPlayedElements = []; G.comboBanner = null;
   G.message = `Round ${G.round} — ${rival.name}, ${rival.title}`;
   drawCards(G, 'player', 5);
   drawCards(G, 'rival', 5);

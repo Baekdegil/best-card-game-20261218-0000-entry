@@ -1,5 +1,5 @@
 // Combat rules: playing cards, combos, abilities, lane strikes and round ends.
-import { COMBO_BONUS, ELEMENTS, LANE_X, PLAYER_LANE_Y, PLAYER_MAX_LIFE, RIVAL_LANE_Y } from './config.js';
+import { CHAIN_BONUS, COMBO_BONUS, ELEMENTS, LANE_X, PLAYER_LANE_Y, PLAYER_MAX_LIFE, RIVAL_LANE_Y, omenElForRound } from './config.js';
 import { drawCards, rivalDef } from './state.js';
 import { burst, floater, shake } from './effects.js';
 import { sfx } from './audio.js';
@@ -72,18 +72,29 @@ export function playCard(G, who, handIndex, lane) {
   burst(x, y, ELEMENTS[card.el].main, 14, 180);
   if (!G.frozen) sfx.play();
 
-  // Combo: a second card of the same element this turn gains +2 attack.
-  if (who === 'player') {
-    if (G.playedElements.includes(card.el)) {
-      card.atk += COMBO_BONUS;
-      G.combos++; G.score += 40;
-      G.comboBanner = { text: `${ELEMENTS[card.el].name.toUpperCase()} COMBO +${COMBO_BONUS}⚔`, el: card.el, at: G.time };
-      floater(x, y - 96, `COMBO +${COMBO_BONUS}⚔`, ELEMENTS[card.el].main, 40);
-      burst(x, y, '#ffd94d', 26, 300);
-      if (!G.frozen) sfx.combo();
-    }
-    G.playedElements.push(card.el);
+  // Omen: this duel favours one element — its cards enter with +1 attack.
+  if (card.el === omenElForRound(G.round)) {
+    card.atk += 1;
+    floater(x, y - 96, 'OMEN +1⚔', ELEMENTS[card.el].soft, 30);
   }
+
+  // Combo chain: 2nd card of one element this turn +2⚔, 3rd +4⚔.
+  // The rival chains too — its planner already hunts same-element pairs.
+  const played = who === 'player' ? G.playedElements : G.rivalPlayedElements;
+  const sameBefore = played.filter((el) => el === card.el).length;
+  if (sameBefore >= 1) {
+    const bonus = sameBefore >= 2 ? CHAIN_BONUS : COMBO_BONUS;
+    card.atk += bonus;
+    if (who === 'player') { G.combos++; G.score += sameBefore >= 2 ? 90 : 40; }
+    const label = sameBefore >= 2
+      ? `${ELEMENTS[card.el].name.toUpperCase()} CHAIN ×3 +${bonus}⚔`
+      : `${ELEMENTS[card.el].name.toUpperCase()} COMBO +${bonus}⚔`;
+    G.comboBanner = { text: who === 'player' ? label : `RIVAL ${label}`, el: card.el, at: G.time };
+    floater(x, y - 118, `${sameBefore >= 2 ? 'CHAIN' : 'COMBO'} +${bonus}⚔`, ELEMENTS[card.el].main, 40);
+    burst(x, y, '#ffd94d', 26, 300);
+    if (!G.frozen) sfx.combo();
+  }
+  played.push(card.el);
 
   // On-play abilities.
   const foe = foeOf(who);
@@ -118,6 +129,36 @@ export function playCard(G, who, handIndex, lane) {
       break; // passive, resolved when striking
   }
   return true;
+}
+
+// Exact strike forecast: what `who`'s lane cards will do if they strike now.
+// Pure — reads the table, changes nothing. Shield and Pierce are accounted
+// for, so the pills on the table never lie: open lane, clean kill, pierce
+// spill, or a plain hit that leaves the defender standing.
+export function forecastStrikes(G, who = 'player') {
+  const foe = foeOf(who);
+  const lanes = [];
+  let totalLife = 0;
+  for (let lane = 0; lane < 3; lane++) {
+    const card = lanesOf(G, who)[lane];
+    if (!card) { lanes.push({ lane, kind: 'empty', lifeDamage: 0, cardDamage: 0 }); continue; }
+    const defender = lanesOf(G, foe)[lane];
+    if (!defender) {
+      lanes.push({ lane, kind: 'open', lifeDamage: card.atk, cardDamage: 0 });
+      totalLife += card.atk;
+      continue;
+    }
+    const effectiveHp = defender.hp + defender.shield;
+    if (card.atk >= effectiveHp) {
+      const excess = card.atk - effectiveHp;
+      const lifeDamage = card.ability === 'pierce' ? excess : 0;
+      lanes.push({ lane, kind: 'kill', lifeDamage, cardDamage: effectiveHp, pierce: lifeDamage > 0 });
+      totalLife += lifeDamage;
+    } else {
+      lanes.push({ lane, kind: 'hit', lifeDamage: 0, cardDamage: card.atk, leaves: effectiveHp - card.atk });
+    }
+  }
+  return { lanes, totalLife };
 }
 
 // Every lane card of `who` strikes the card opposite, or the foe's life.

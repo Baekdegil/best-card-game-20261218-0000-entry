@@ -19,14 +19,20 @@ export function drawElementShape(ctx, el, x, y, s, colour) {
   ctx.fillStyle = colour;
   ctx.beginPath();
   if (shape === 'flame') {
-    ctx.moveTo(0, -s);
-    ctx.bezierCurveTo(s * 0.75, -s * 0.25, s * 0.62, s * 0.55, 0, s * 0.85);
-    ctx.bezierCurveTo(-s * 0.62, s * 0.55, -s * 0.75, -s * 0.25, 0, -s);
+    // Leaning, notched flame — never mistaken for the Tide drop.
+    ctx.moveTo(s * 0.28, -s);
+    ctx.bezierCurveTo(s * 0.1, -s * 0.45, s * 0.85, -s * 0.35, s * 0.72, s * 0.25);
+    ctx.bezierCurveTo(s * 0.62, s * 0.72, s * 0.3, s * 0.9, -s * 0.05, s * 0.88);
+    ctx.bezierCurveTo(-s * 0.62, s * 0.85, -s * 0.82, s * 0.3, -s * 0.5, -s * 0.12);
+    ctx.bezierCurveTo(-s * 0.34, -s * 0.34, -s * 0.42, -s * 0.62, -s * 0.18, -s * 0.78);
+    ctx.bezierCurveTo(-s * 0.05, -s * 0.6, s * 0.08, -s * 0.62, s * 0.28, -s);
   } else if (shape === 'drop') {
     ctx.moveTo(0, -s);
     ctx.bezierCurveTo(s * 0.7, -s * 0.1, s * 0.72, s * 0.45, 0, s * 0.85);
     ctx.bezierCurveTo(-s * 0.72, s * 0.45, -s * 0.7, -s * 0.1, 0, -s);
   } else if (shape === 'leaf') {
+    // Tilted leaf with a stem, distinct from both flame and drop.
+    ctx.rotate(0.6);
     ctx.moveTo(0, -s);
     ctx.quadraticCurveTo(s * 0.95, -s * 0.2, 0, s * 0.9);
     ctx.quadraticCurveTo(-s * 0.95, -s * 0.2, 0, -s);
@@ -52,6 +58,57 @@ function drawCreature(ctx, card, cx, cy, s) {
   const eyes = 1 + (hash % 2);     // one big eye or two
   ctx.save();
   ctx.translate(cx, cy);
+  // Element features behind the body, so each suit has its own silhouette:
+  // Ember flame mane, Tide fins, Thorn antlers, Star wings and halo.
+  ctx.fillStyle = el.soft;
+  if (card.el === 'ember') {
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (0.95 + i * 0.18);
+      ctx.save();
+      ctx.rotate(a + Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.16, -s * 0.55);
+      ctx.quadraticCurveTo(0, -s * 1.18, s * 0.16, -s * 0.55);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  } else if (card.el === 'tide') {
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(dir * s * 0.55, -s * 0.1);
+      ctx.quadraticCurveTo(dir * s * 1.25, -s * 0.55, dir * s * 1.15, s * 0.35);
+      ctx.quadraticCurveTo(dir * s * 0.8, s * 0.15, dir * s * 0.6, s * 0.45);
+      ctx.closePath(); ctx.fill();
+    }
+  } else if (card.el === 'thorn') {
+    ctx.strokeStyle = el.soft;
+    ctx.lineWidth = s * 0.13;
+    ctx.lineCap = 'round';
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(dir * s * 0.35, -s * 0.55);
+      ctx.quadraticCurveTo(dir * s * 0.75, -s * 0.95, dir * s * 0.95, -s * 1.15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(dir * s * 0.62, -s * 0.82);
+      ctx.lineTo(dir * s * 0.98, -s * 0.78);
+      ctx.stroke();
+    }
+  } else { // star wings + halo
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(dir * s * 0.5, -s * 0.25);
+      ctx.quadraticCurveTo(dir * s * 1.3, -s * 0.85, dir * s * 1.22, -s * 0.05);
+      ctx.quadraticCurveTo(dir * s * 0.95, -s * 0.18, dir * s * 1.05, s * 0.3);
+      ctx.quadraticCurveTo(dir * s * 0.72, s * 0.18, dir * s * 0.55, s * 0.4);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = '#ffd94d';
+    ctx.lineWidth = s * 0.09;
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.92, s * 0.42, s * 0.14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // body
   const grad = ctx.createLinearGradient(0, -s, 0, s);
   grad.addColorStop(0, el.main);
@@ -95,8 +152,25 @@ function drawCreature(ctx, card, cx, cy, s) {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(ex + eyeR * 0.18, eyeY - eyeR * 0.18, eyeR * 0.16, 0, Math.PI * 2); ctx.fill();
   }
+  // mouth — a grin, or fangs on the big hitters
+  ctx.strokeStyle = '#14101f';
+  ctx.lineWidth = Math.max(2, s * 0.055);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, s * 0.16, s * 0.24, Math.PI * 0.15, Math.PI * 0.85);
+  ctx.stroke();
+  if (card.atk >= 5) {
+    ctx.fillStyle = '#ffffff';
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(dir * s * 0.2 - s * 0.07, s * 0.3);
+      ctx.lineTo(dir * s * 0.2 + s * 0.07, s * 0.3);
+      ctx.lineTo(dir * s * 0.2, s * 0.48);
+      ctx.closePath(); ctx.fill();
+    }
+  }
   // element emblem on belly
-  drawElementShape(ctx, card.el, 0, s * 0.5, s * 0.2, el.deep);
+  drawElementShape(ctx, card.el, 0, s * 0.58, s * 0.17, el.deep);
   ctx.restore();
 }
 
@@ -124,6 +198,11 @@ export function drawCard(ctx, card, x, y, w, h, opts = {}) {
   roundRect(ctx, x, y, w, h, 14 * u); ctx.fill();
   ctx.strokeStyle = el.deep; ctx.lineWidth = Math.max(3, 6 * u);
   roundRect(ctx, x, y, w, h, 14 * u); ctx.stroke();
+  // Rarity: 5+ cost cards carry a gold inner frame, readable at thumbnail.
+  if (card.cost >= 5) {
+    ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = Math.max(2, 3.5 * u);
+    roundRect(ctx, x + 5 * u, y + 5 * u, w - 10 * u, h - 10 * u, 11 * u); ctx.stroke();
+  }
   // element banner behind name
   ctx.fillStyle = el.main;
   roundRect(ctx, x + 6 * u, y + 6 * u, w - 12 * u, 34 * u, 9 * u); ctx.fill();
@@ -144,7 +223,7 @@ export function drawCard(ctx, card, x, y, w, h, opts = {}) {
   drawCreature(ctx, card, x + w / 2, artY + artH * 0.58, Math.min(w, artH) * 0.5);
   // name
   ctx.fillStyle = '#ffffff';
-  ctx.font = `900 ${Math.max(10, 16.5 * u)}px ${FONT}`;
+  ctx.font = `900 ${Math.max(11, 17.5 * u)}px ${FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.35)';
   const nameX = x + w / 2 + 13 * u;
@@ -160,10 +239,10 @@ export function drawCard(ctx, card, x, y, w, h, opts = {}) {
   ctx.font = `900 ${34 * u}px ${FONT}`;
   ctx.fillText(String(card.cost), x + gemR * 0.72, y + gemR * 0.76);
   // element shape, top-right
-  drawElementShape(ctx, card.el, x + w - 20 * u, y + 23 * u, 14 * u, '#ffffff');
+  drawElementShape(ctx, card.el, x + w - 20 * u, y + 23 * u, 16 * u, '#ffffff');
   // ability text
   ctx.fillStyle = el.ink;
-  ctx.font = `800 ${Math.max(9.5, 16 * u)}px ${FONT}`;
+  ctx.font = `800 ${Math.max(10.5, 16.5 * u)}px ${FONT}`;
   ctx.fillText(card.text, x + w / 2, artY + artH + 17 * u, w - 14 * u);
   // attack (bottom-left, red sword) and health (bottom-right, green heart)
   const statY = y + h - 27 * u;
@@ -180,10 +259,21 @@ export function drawCard(ctx, card, x, y, w, h, opts = {}) {
     ctx.beginPath(); ctx.arc(x + w - 4 * u, y + h * 0.52, 21 * u, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#cfe9ff'; ctx.lineWidth = 3 * u;
     ctx.beginPath(); ctx.arc(x + w - 4 * u, y + h * 0.52, 21 * u, 0, Math.PI * 2); ctx.stroke();
+    // Drawn shield glyph (emoji shields render as boxes in some fonts).
+    ctx.save();
+    ctx.translate(x + w - 13 * u, y + h * 0.52);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -11 * u);
+    ctx.lineTo(8 * u, -7 * u);
+    ctx.bezierCurveTo(8 * u, 2 * u, 5 * u, 8 * u, 0, 11 * u);
+    ctx.bezierCurveTo(-5 * u, 8 * u, -8 * u, 2 * u, -8 * u, -7 * u);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
     ctx.font = `900 ${21 * u}px ${FONT}`;
-    ctx.fillText(`🛡${card.shield}`, x + w - 4 * u, y + h * 0.52 + 1);
+    ctx.fillText(String(card.shield), x + w + 7 * u, y + h * 0.52 + 1);
   }
   if (opts.dim) {
     ctx.fillStyle = 'rgba(16,10,28,0.55)';

@@ -3,9 +3,11 @@
 import {
   W, H, FONT, TITLE_FONT, ELEMENTS, LANE_X, RIVAL_LANE_Y, PLAYER_LANE_Y,
   LANE_CARD_W, LANE_CARD_H, RIVAL_HAND_Y, RIVAL_CARD_W, RIVAL_CARD_H,
-  PLAYER_HAND_Y, PLAYER_CARD_W, PLAYER_CARD_H, END_TURN_BTN,
+  PLAYER_HAND_Y, PLAYER_CARD_W, PLAYER_CARD_H, END_TURN_BTN, omenElForRound,
 } from './config.js';
 import { rivalDef } from './state.js';
+import { RIVALS } from './cards-data.js';
+import { forecastStrikes } from './combat.js';
 import { drawCard, drawElementShape, roundRect } from './render-cards.js';
 
 export function playerHandRects(G) {
@@ -99,6 +101,99 @@ function drawLaneSlot(ctx, G, lane, who) {
   }
 }
 
+function sidePanel(ctx, x, y, w, h, stroke) {
+  ctx.fillStyle = 'rgba(10,6,24,0.72)';
+  roundRect(ctx, x, y, w, h, 16); ctx.fill();
+  ctx.strokeStyle = stroke; ctx.lineWidth = 2;
+  roundRect(ctx, x, y, w, h, 16); ctx.stroke();
+}
+
+// Left rail: this duel's omen, then the five-rival ladder with deck counts.
+function drawLeftRail(ctx, G) {
+  const omen = omenElForRound(G.round);
+  const e = ELEMENTS[omen];
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  sidePanel(ctx, 12, 184, 188, 72, e.main);
+  drawElementShape(ctx, omen, 44, 220, 20, e.main);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `900 21px ${FONT}`;
+  ctx.fillText('OMEN', 122, 206);
+  ctx.fillStyle = e.soft;
+  ctx.font = `900 20px ${FONT}`;
+  ctx.fillText(`${e.name} +1⚔`, 122, 234);
+
+  sidePanel(ctx, 12, 268, 188, 218, 'rgba(255,255,255,0.28)');
+  ctx.fillStyle = '#ffd94d';
+  ctx.font = `900 19px ${FONT}`;
+  ctx.fillText('RIVAL LADDER', 106, 292);
+  RIVALS.forEach((r, i) => {
+    const y = 322 + i * 30;
+    const beaten = i < G.round - 1;
+    const current = i === G.round - 1;
+    drawElementShape(ctx, r.el, 36, y, 11, beaten ? 'rgba(255,255,255,0.35)' : ELEMENTS[r.el].main);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = beaten ? 'rgba(255,255,255,0.4)' : current ? '#ffd94d' : '#ffffff';
+    ctx.font = `${current ? 900 : 700} 17px ${FONT}`;
+    ctx.fillText(`${beaten ? '✓ ' : current ? '▶ ' : ''}${['Pippa','Marlo','Sister','Vex','Emberfall'][i]} ${r.life}♥`, 56, y, 138);
+    ctx.textAlign = 'center';
+  });
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.font = `800 17px ${FONT}`;
+  ctx.fillText(`Deck ${G.deck.length} · Rival ${G.rivalDeck.length}`, 106, 464);
+  ctx.restore();
+}
+
+// Right rail: exact strike totals both ways, so lethal is never a guess.
+function drawForecastPanel(ctx, G) {
+  const mine = forecastStrikes(G, 'player');
+  const theirs = forecastStrikes(G, 'rival');
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  sidePanel(ctx, 1080, 486, 188, 158, 'rgba(255,217,77,0.55)');
+  ctx.fillStyle = '#ffd94d';
+  ctx.font = `900 19px ${FONT}`;
+  ctx.fillText('STRIKE FORECAST', 1174, 510);
+  ctx.fillStyle = '#5aff8a';
+  ctx.font = `900 27px ${FONT}`;
+  ctx.fillText(`You −${mine.totalLife}♥`, 1174, 544);
+  ctx.fillStyle = '#ff8a8a';
+  ctx.fillText(`Rival −${theirs.totalLife}♥`, 1174, 580);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 17px ${FONT}`;
+  const note = mine.totalLife >= G.rivalLife && mine.totalLife > 0
+    ? 'LETHAL this turn!'
+    : theirs.totalLife >= G.playerLife && theirs.totalLife > 0
+      ? 'You die next strike!'
+      : G.playedElements.length
+        ? `Chain: ${G.playedElements.map((el) => ELEMENTS[el].name).join(' + ')}`
+        : 'Pills = lane outcome';
+  ctx.fillText(note, 1174, 614, 176);
+  ctx.restore();
+  return mine;
+}
+
+// One pill per lane on the divider: open, kill, pierce spill or plain hit.
+function drawForecastPills(ctx, G, mine) {
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const f of mine.lanes) {
+    if (f.kind === 'empty') continue;
+    const label = f.kind === 'open' ? `OPEN −${f.lifeDamage}♥`
+      : f.kind === 'kill' ? (f.pierce ? `KILL +${f.lifeDamage}♥` : 'KILL')
+        : `HIT −${f.cardDamage}`;
+    const fill = f.kind === 'hit' ? 'rgba(70,60,110,0.95)' : 'rgba(20,110,50,0.95)';
+    ctx.fillStyle = fill;
+    roundRect(ctx, LANE_X[f.lane] - 62, 316, 124, 28, 14); ctx.fill();
+    ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 2;
+    roundRect(ctx, LANE_X[f.lane] - 62, 316, 124, 28, 14); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 18px ${FONT}`;
+    ctx.fillText(label, LANE_X[f.lane], 331);
+  }
+  ctx.restore();
+}
+
 export function drawTable(ctx, G) {
   drawBackground(ctx, G);
   ctx.fillStyle = 'rgba(255,255,255,0.045)';
@@ -110,13 +205,13 @@ export function drawTable(ctx, G) {
   // Intent banner across the top — the rival's plan, readable at a glance.
   ctx.save();
   ctx.fillStyle = 'rgba(120,20,20,0.85)';
-  roundRect(ctx, 300, 4, 680, 36, 18); ctx.fill();
+  roundRect(ctx, 272, 4, 736, 36, 18); ctx.fill();
   ctx.strokeStyle = '#ff8a5a'; ctx.lineWidth = 2;
-  roundRect(ctx, 300, 4, 680, 36, 18); ctx.stroke();
+  roundRect(ctx, 272, 4, 736, 36, 18); ctx.stroke();
   ctx.fillStyle = '#ffe9d9';
   ctx.font = `900 23px ${FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(`⚠ ${G.intentText}`, 640, 23, 660);
+  ctx.fillText(`⚠ ${G.intentText}`, 640, 23, 716);
   ctx.restore();
 
   // Side panels: rival life top-right, your life bottom-left.
@@ -160,6 +255,9 @@ export function drawTable(ctx, G) {
   ctx.fillText(`${G.energy}/${G.maxEnergy}`, 106, 770);
   ctx.restore();
 
+  drawLeftRail(ctx, G);
+  const myForecast = drawForecastPanel(ctx, G);
+
   // Rival hand, face-up so its threats can be read and countered.
   const rr = rivalHandRects(G);
   G.rivalHand.forEach((card, i) => drawCard(ctx, card, rr[i].x, rr[i].y, rr[i].w, rr[i].h, {}));
@@ -182,6 +280,7 @@ export function drawTable(ctx, G) {
   ctx.fillText('⚔', 640, 330);
   ctx.restore();
   for (let lane = 0; lane < 3; lane++) drawLaneSlot(ctx, G, lane, 'player');
+  drawForecastPills(ctx, G, myForecast);
 
   // End turn button, right side.
   const b = END_TURN_BTN;
@@ -246,15 +345,15 @@ export function drawTable(ctx, G) {
     const age = G.time - G.comboBanner.at;
     const scale = age < 0.18 ? 0.6 + age * 2.4 : 1;
     ctx.save();
-    ctx.translate(680, 520);
+    ctx.translate(640, 514);
     ctx.scale(scale, scale);
     ctx.globalAlpha = age > 1.25 ? 1 - (age - 1.25) / 0.35 : 1;
     ctx.fillStyle = ELEMENTS[G.comboBanner.el].deep;
-    roundRect(ctx, -280, -26, 560, 52, 20); ctx.fill();
+    roundRect(ctx, -280, -22, 560, 44, 18); ctx.fill();
     ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 4;
-    roundRect(ctx, -280, -26, 560, 52, 20); ctx.stroke();
+    roundRect(ctx, -280, -22, 560, 44, 18); ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = `900 36px ${FONT}`;
+    ctx.font = `900 32px ${FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(`★ ${G.comboBanner.text} ★`, 0, 2);
     ctx.restore();

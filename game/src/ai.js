@@ -1,6 +1,5 @@
 // The rival brain: it telegraphs its plan (intent) before you move, then plays it.
 // Better rivals block your biggest threat and favour same-element pairs.
-import { ELEMENTS } from './config.js';
 import { rivalDef, drawCards } from './state.js';
 import { playCard, strikeLanes, checkRoundEnd } from './combat.js';
 
@@ -35,7 +34,7 @@ export function planRivalTurn(G) {
       }
     }
     if (!best) break;
-    plan.push({ handIndex: best.handIndex, uid: best.card.uid, name: best.card.name, el: best.card.el, lane: best.lane });
+    plan.push({ handIndex: best.handIndex, uid: best.card.uid, name: best.card.name, el: best.card.el, atk: best.card.atk, hp: best.card.hp, lane: best.lane });
     energy -= best.card.cost;
     lanes[best.lane] = best.card.el;
   }
@@ -49,7 +48,7 @@ export function describeIntent(G) {
   }
   const first = G.intent[0];
   const extra = G.intent.length > 1 ? ` +${G.intent.length - 1} more` : '';
-  return `Rival will play ${ELEMENTS[first.el].name} → Lane ${first.lane + 1}${extra}`;
+  return `Rival: ${first.name} ${first.atk}⚔/${first.hp}♥ → Lane ${first.lane + 1}${extra}`;
 }
 
 export function refreshIntent(G) {
@@ -59,6 +58,7 @@ export function refreshIntent(G) {
 
 // Rival plays its telegraphed plan (cards found again by uid), then strikes.
 export async function rivalTakeTurn(G) {
+  G.rivalPlayedElements = [];
   const animated = !G.frozen && !G.instant;
   for (const step of G.intent) {
     const idx = G.rivalHand.findIndex((c) => c.uid === step.uid);

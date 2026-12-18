@@ -31,6 +31,15 @@ export const AGAIN_BTN = { x: 490, y: 620, w: 300, h: 80 };
 export const PLAYER_MAX_LIFE = 24;
 export const HAND_LIMIT = 7;
 export const COMBO_BONUS = 2;
+export const CHAIN_BONUS = 4;   // third card of one element in a turn
+
+// One omen rules each duel: cards of the omen element gain +1 attack when
+// played, for both sides. The omen rotates, so drafting toward next round's
+// omen is a real decision, and the rival's themed deck sometimes holds it.
+export const OMEN_ORDER = ['ember', 'tide', 'thorn', 'star', 'ember'];
+export function omenElForRound(round) {
+  return OMEN_ORDER[Math.min(Math.max(round, 1), OMEN_ORDER.length) - 1];
+}
 
 export const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 export const TITLE_FONT = '"Georgia", "Trebuchet MS", serif';

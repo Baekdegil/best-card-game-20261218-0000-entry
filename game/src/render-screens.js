@@ -1,6 +1,7 @@
 // Title, draft, win, loss, help and pause screens — huge words, few of them.
 import { W, H, FONT, TITLE_FONT, ELEMENTS, ELEMENT_KEYS, PLAY_BTN, AGAIN_BTN } from './config.js';
 import { CARD_BY_ID, RIVALS } from './cards-data.js';
+import { draftSynergy } from './draft.js';
 import { makeCard } from './state.js';
 import { drawCard, drawElementShape, roundRect } from './render-cards.js';
 import { drawBackground } from './render-table.js';
@@ -59,15 +60,18 @@ export function drawTitle(ctx, G) {
   ctx.fillText('— D U E L S —', 640, 238);
   ctx.font = `800 27px ${FONT}`;
   ctx.fillStyle = '#e7d4ff';
-  ctx.fillText('Outplay 5 rivals · chain element combos · draft your deck', 640, 292);
+  ctx.fillText('Read the intent · forecast every strike · chain the combo', 640, 292);
   ctx.restore();
   fanCards(ctx, 452);
   bigButton(ctx, PLAY_BTN, '▶ PLAY', 'click or press Enter');
   ctx.save();
+  ctx.fillStyle = '#ffd94d';
+  ctx.font = `900 21px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.fillText('5 rivals · 4 elements · omens · draft synergy · exact forecast', 640, 712);
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
   ctx.font = `700 19px ${FONT}`;
-  ctx.textAlign = 'center';
-  ctx.fillText('Mouse + keyboard · H help · M mute', 640, 730);
+  ctx.fillText('Mouse + keyboard · H help · M mute', 640, 742);
   ctx.restore();
 }
 
@@ -92,12 +96,20 @@ export function drawDraft(ctx, G) {
   G.draftChoices.forEach((id, i) => {
     const r = rects[i];
     const lift = G.hover === i ? 16 : 0;
+    const syn = draftSynergy(G, id);
     drawCard(ctx, makeCard(id), r.x, r.y - lift, r.w, r.h, { hover: G.hover === i });
     ctx.save();
+    ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd94d';
     ctx.font = `900 30px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(`[${i + 1}]`, r.x + r.w / 2, r.y + r.h + 34);
+    ctx.fillText(`[${i + 1}]`, r.x + r.w / 2, r.y + r.h + 32);
+    // Synergy readout: combo depth, copies held, next duel's omen fit.
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 19px ${FONT}`;
+    ctx.fillText(syn.line, r.x + r.w / 2, r.y + r.h + 64, r.w + 36);
+    ctx.fillStyle = syn.omenFit ? '#5aff8a' : 'rgba(255,255,255,0.65)';
+    ctx.font = `900 19px ${FONT}`;
+    ctx.fillText(syn.omenLine, r.x + r.w / 2, r.y + r.h + 90, r.w + 36);
     ctx.restore();
     void CARD_BY_ID;
   });
@@ -216,8 +228,9 @@ export function drawHelp(ctx, G) {
     ['🃏', 'Click a card, then a lane. Cost ◆ = energy.'],
     ['⚔', 'End turn: your lane cards strike opposite,'],
     ['', 'or the rival’s life if the lane is open.'],
-    ['★', 'COMBO: 2nd card of one element in a turn = +2⚔'],
-    ['⚠', 'The banner shows the rival’s plan — block it!'],
+    ['★', 'COMBO: 2nd of an element +2⚔, 3rd chains +4⚔'],
+    ['◎', 'OMEN: one element enters at +1⚔ each duel'],
+    ['⚠', 'Banner = rival’s exact plan. Pills forecast lanes.'],
     ['🛡', 'Shield absorbs · Pierce spills to life'],
     ['🌊', 'Surge draws · Drain heals · Bloom grows · Blast hits'],
     ['🏆', 'Beat 5 rivals. Draft a card after each win.'],
@@ -228,8 +241,8 @@ export function drawHelp(ctx, G) {
   lines.forEach(([icon, text], i) => {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(icon, 350, 212 + i * 44);
-    ctx.fillText(text, 404, 212 + i * 44);
+    ctx.fillText(icon, 350, 204 + i * 40);
+    ctx.fillText(text, 404, 204 + i * 40);
   });
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255,255,255,0.7)';

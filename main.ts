@@ -2,7 +2,8 @@
 // The game is this directory's game/ folder: plain static files a desktop browser loads
 // offline (game/index.html and its ES modules, no library, no network request). A lane-based
 // card battler vs five escalating AI rivals: face-up rival hand, telegraphed intent banner,
-// same-element combos, six abilities, draft 1-of-3 between rounds, title/win/loss screens.
+// same-element combo chains, rotating omens, exact strike forecast, six abilities,
+// draft 1-of-3 with synergy readouts between rounds, title/draft/win/loss screens.
 // This program copies game/ and screenshots/ to /output and writes /output/dossier.json
 // with the vendored make.fun library, exactly as the kit starter does.
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
